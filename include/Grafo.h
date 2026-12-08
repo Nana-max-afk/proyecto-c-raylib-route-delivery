@@ -109,11 +109,33 @@ public:
     /**
      * @brief Ejecuta el algoritmo de Dijkstra con cola de prioridad para encontrar
      * la ruta de menor costo desde un nodo de origen hasta un destino específico.
-     * @param origen ID del nodo de partida (ej. 0 para Depósito Central).
+     * @param origen ID del nodo de partida.
      * @param destino ID del nodo al cual se desea entregar el pedido.
      * @return RutaDetallada con la distancia total y el desglose paso a paso.
      */
     RutaDetallada calcularRutaDijkstra(int origen, int destino) const;
+
+    /**
+     * @brief Calcula la mejor ruta y hasta (maxRutas - 1) rutas alternativas simples (sin ciclos)
+     * ordenadas por distancia total creciente mediante el algoritmo de Yen + Dijkstra.
+     * @param origen ID del nodo de partida.
+     * @param destino ID del nodo destino.
+     * @param maxRutas Cantidad máxima de rutas a retornar (por defecto 3: óptima + 2 alternativas).
+     * @return Vector de rutas ordenadas de la más rápida a las alternativas.
+     */
+    std::vector<RutaDetallada> calcularRutasAlternativas(int origen, int destino, int maxRutas = 3) const;
+
+private:
+    RutaDetallada calcularRutaDijkstraConBloqueos(
+        int origen,
+        int destino,
+        const std::vector<bool>& nodosBloqueados,
+        const std::vector<std::pair<int, int>>& aristasBloqueadas
+    ) const;
+
+    RutaDetallada construirRutaDesdeNodos(const std::vector<int>& secuenciaNodos) const;
+
+public:
 
     // Métodos de consulta (getters)
     const std::vector<Nodo>& obtenerNodos() const { return m_nodos; }

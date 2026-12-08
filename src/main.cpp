@@ -76,7 +76,7 @@ int main() {
     std::cout << "\n[INFO] Abriendo ventana grafica interactiva con Raylib...\n";
 
     // 4. Inicializar y lanzar el visualizador interactivo 2D
-    Visualizador app(grafoCiudad, 1120, 720, "Sistema de Delivery - Optimizador Dijkstra (Raylib)");
+    Visualizador app(grafoCiudad, 1160, 740, "Delivery App - Mejor Ruta y Alternativas (Raylib)");
     app.ejecutar();
 
     std::cout << "[INFO] Programa finalizado correctamente.\n";

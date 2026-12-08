@@ -34,7 +34,7 @@ if errorlevel 1 (
 )
 
 echo [2/3] Compilando codigo fuente con optimizaciones C++17...
-cl.exe /nologo /EHsc /std:c++17 /O2 /MD /I include /I raylib\raylib-6.0_win64_msvc16\include src\main.cpp src\Grafo.cpp src\Visualizador.cpp /Fe:SistemaDelivery.exe /link /LIBPATH:raylib\raylib-6.0_win64_msvc16\lib raylib.lib gdi32.lib user32.lib shell32.lib winmm.lib opengl32.lib
+cl.exe /nologo /EHsc /std:c++17 /O2 /MD /I include /I raylib\raylib-6.0_win64_msvc16\include src\main.cpp src\Grafo.cpp src\Visualizador.cpp /Fe:SistemaDelivery.exe /link /LIBPATH:raylib\raylib-6.0_win64_msvc16\lib raylib.lib gdi32.lib user32.lib shell32.lib winmm.lib opengl32.lib /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup
 
 if errorlevel 1 (
     echo.

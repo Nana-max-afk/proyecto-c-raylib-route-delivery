@@ -17,46 +17,52 @@ enum class ModoSeleccion {
 /**
  * @brief Clase encargada del renderizado gráfico 2D, interactividad y simulación visual
  * del sistema de rutas de delivery utilizando la librería Raylib.
+ * Permite seleccionar cualquier punto libre del mapa (o nodos clave) como origen y destino,
+ * mostrando la mejor ruta junto con 2 rutas alternativas.
  */
 class Visualizador {
 private:
-    const Grafo& m_grafo;
+    const Grafo& m_grafoBase;       // Topología base de la ciudad
+    Grafo m_grafoActivo;            // Grafo dinámico que incluye puntos libres elegidos en el mapa
     int m_anchoVentana;
     int m_altoVentana;
     std::string m_titulo;
 
-    // Estado de la aplicación
-    int m_nodoOrigen;               // Ubicación de partida elegida por el cliente
-    int m_nodoDestinoSeleccionado;  // Destino objetivo elegido por el cliente
-    ModoSeleccion m_modoSeleccion;  // Indica si el clic/tecla asigna Origen o Destino
-    RutaDetallada m_rutaActual;     // Información de la ruta óptima calculada
+    // Estado de Origen y Destino (pueden ser nodos base o coordenadas libres en el mapa)
+    bool m_origenEsLibre;
+    Vector2 m_posOrigenLibre;
+    int m_nodoOrigenBase;
+    int m_idOrigenActivo;
+
+    bool m_destinoEsLibre;
+    Vector2 m_posDestinoLibre;
+    int m_nodoDestinoBase;
+    int m_idDestinoActivo;
+
+    ModoSeleccion m_modoSeleccion;  // Indica si el clic asigna Origen o Destino
+
+    // Rutas calculadas: [0] = Mejor Ruta, [1] = Alternativa 1, [2] = Alternativa 2
+    std::vector<RutaDetallada> m_rutas;
+    size_t m_rutaSeleccionadaIdx;
 
     // Parámetros de la animación paso a paso de Dijkstra (exploración)
-    bool m_explorandoDijkstra;      // True mientras se anima cómo Dijkstra evalúa el grafo
-    size_t m_indiceExploracion;     // Paso actual dentro de m_rutaActual.exploracion
-    float m_tiempoPasoExploracion;  // Temporizador acumulado para avanzar al siguiente paso
-    float m_duracionPaso;           // Duración de cada paso de exploración (segundos)
+    bool m_explorandoDijkstra;
+    size_t m_indiceExploracion;
+    float m_tiempoPasoExploracion;
+    float m_duracionPaso;
 
     // Parámetros de la simulación del cadete de delivery
-    float m_progresoCadete;         // De 0.0f (origen) a 1.0f (destino)
-    float m_velocidadAnimacion;     // Velocidad de avance de la simulación
+    float m_progresoCadete;
+    float m_velocidadAnimacion;
     bool m_animacionPausada;
-    Vector2 m_posicionCadete;       // Coordenadas actuales del cadete en el mapa
+    Vector2 m_posicionCadete;
 
     // Layout de la interfaz
-    float m_anchoMapa;              // Ancho del lienzo del grafo
-    float m_anchoPanel;             // Ancho de la barra lateral de control
+    float m_anchoMapa;
+    float m_anchoPanel;
 
 public:
-    /**
-     * @brief Constructor del visualizador.
-     * @param grafo Referencia al grafo cargado con la topología de la ciudad.
-     * @param ancho Ancho total de la ventana (ej. 1120 px).
-     * @param alto Alto total de la ventana (ej. 720 px).
-     * @param titulo Título de la ventana de la aplicación.
-     */
-    Visualizador(const Grafo& grafo, int ancho = 1120, int alto = 720, const std::string& titulo = "Delivery Route Optimizer - Dijkstra (Raylib)");
-
+    Visualizador(const Grafo& grafo, int ancho = 1160, int alto = 740, const std::string& titulo = "Delivery App - Mejor Ruta y Alternativas (Raylib)");
     ~Visualizador();
 
     /**
@@ -65,12 +71,15 @@ public:
     void ejecutar();
 
 private:
-    // Métodos de actualización lógica y eventos
+    // Lógica de selección, reconstrucción del grafo y cálculo de rutas
     void procesarEntrada();
     void actualizarLogica(float deltaTime);
-    void seleccionarOrigen(int nuevoOrigen);
-    void seleccionarDestino(int nuevoDestino);
-    void recalcularYAnimarRuta();
+    void fijarOrigenNodo(int idBase);
+    void fijarOrigenLibre(Vector2 pos);
+    void fijarDestinoNodo(int idBase);
+    void fijarDestinoLibre(Vector2 pos);
+    void reconstruirGrafoYCalcularRutas();
+    void conectarPuntoLibreAlGrafo(const std::string& nombre, const std::string& desc, Vector2 pos, Color color, int& outId);
 
     // Métodos de renderizado visual
     void dibujarMapa();
@@ -81,8 +90,9 @@ private:
     void dibujarPanelLateral();
 
     // Componentes auxiliares de interfaz (GUI)
-    bool dibujarBoton(Rectangle rect, const char* texto, const char* etiquetaEstado, const char* atajo, bool esOrigen, bool esDestino, Color colorAcento);
     bool dibujarBotonModo(Rectangle rect, const char* texto, bool activo, Color colorActivo);
-    void dibujarEtiquetaDistancia(Vector2 p1, Vector2 p2, float distancia, const std::string& via, bool enRutaOptima);
+    bool dibujarTarjetaRuta(Rectangle rect, size_t indice, const RutaDetallada& ruta, float distOptima, bool seleccionada, Color colorRuta);
+    void dibujarEtiquetaDistancia(Vector2 p1, Vector2 p2, float distancia, bool enRutaActiva, Color colorBorde);
     Vector2 calcularPosicionInterpoladaRuta(float progreso) const;
+    const RutaDetallada* obtenerRutaActiva() const;
 };

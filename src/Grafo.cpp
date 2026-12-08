@@ -135,6 +135,215 @@ RutaDetallada Grafo::calcularRutaDijkstra(int origen, int destino) const {
     return resultado;
 }
 
+RutaDetallada Grafo::calcularRutaDijkstraConBloqueos(
+    int origen,
+    int destino,
+    const std::vector<bool>& nodosBloqueados,
+    const std::vector<std::pair<int, int>>& aristasBloqueadas
+) const {
+    RutaDetallada resultado;
+    resultado.origen = origen;
+    resultado.destino = destino;
+    resultado.existeRuta = false;
+
+    int n = cantidadNodos();
+    if (origen < 0 || origen >= n || destino < 0 || destino >= n) {
+        return resultado;
+    }
+    if (nodosBloqueados[origen] || nodosBloqueados[destino]) {
+        return resultado;
+    }
+    if (origen == destino) {
+        resultado.existeRuta = true;
+        resultado.distanciaTotal = 0.0f;
+        resultado.secuenciaNodos = {origen};
+        return resultado;
+    }
+
+    auto aristaEstaBloqueada = [&](int u, int v) {
+        for (const auto& [bu, bv] : aristasBloqueadas) {
+            if ((bu == u && bv == v) || (bu == v && bv == u)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    const float INF = std::numeric_limits<float>::infinity();
+    std::vector<float> distancias(n, INF);
+    std::vector<int> predecesores(n, -1);
+
+    using ElementoCola = std::pair<float, int>;
+    std::priority_queue<ElementoCola, std::vector<ElementoCola>, std::greater<ElementoCola>> pq;
+
+    distancias[origen] = 0.0f;
+    pq.push({0.0f, origen});
+
+    while (!pq.empty()) {
+        auto [distActual, u] = pq.top();
+        pq.pop();
+
+        if (distActual > distancias[u]) continue;
+        if (u == destino) break;
+
+        for (const auto& arista : m_listaAdyacencia[u]) {
+            int v = arista.destino;
+            if (nodosBloqueados[v] || aristaEstaBloqueada(u, v)) {
+                continue;
+            }
+            if (distancias[u] + arista.peso < distancias[v]) {
+                distancias[v] = distancias[u] + arista.peso;
+                predecesores[v] = u;
+                pq.push({distancias[v], v});
+            }
+        }
+    }
+
+    if (distancias[destino] == INF) {
+        return resultado;
+    }
+
+    std::vector<int> caminoInverso;
+    for (int curr = destino; curr != -1; curr = predecesores[curr]) {
+        caminoInverso.push_back(curr);
+    }
+    std::vector<int> secuencia(caminoInverso.rbegin(), caminoInverso.rend());
+    return construirRutaDesdeNodos(secuencia);
+}
+
+RutaDetallada Grafo::construirRutaDesdeNodos(const std::vector<int>& secuenciaNodos) const {
+    RutaDetallada ruta;
+    if (secuenciaNodos.empty()) {
+        return ruta;
+    }
+
+    ruta.existeRuta = true;
+    ruta.origen = secuenciaNodos.front();
+    ruta.destino = secuenciaNodos.back();
+    ruta.secuenciaNodos = secuenciaNodos;
+    ruta.distanciaTotal = 0.0f;
+
+    for (size_t i = 0; i + 1 < secuenciaNodos.size(); ++i) {
+        int u = secuenciaNodos[i];
+        int v = secuenciaNodos[i + 1];
+
+        // Buscar la arista de menor peso entre u y v
+        float mejorPeso = std::numeric_limits<float>::infinity();
+        std::string mejorVia;
+        for (const auto& arista : m_listaAdyacencia[u]) {
+            if (arista.destino == v && arista.peso < mejorPeso) {
+                mejorPeso = arista.peso;
+                mejorVia = arista.nombreVia;
+            }
+        }
+
+        if (mejorPeso == std::numeric_limits<float>::infinity()) {
+            ruta.existeRuta = false;
+            return ruta;
+        }
+
+        ruta.distanciaTotal += mejorPeso;
+        ruta.pasos.push_back({
+            u, v, m_nodos[u].nombre, m_nodos[v].nombre, mejorVia, mejorPeso, ruta.distanciaTotal
+        });
+    }
+
+    return ruta;
+}
+
+std::vector<RutaDetallada> Grafo::calcularRutasAlternativas(int origen, int destino, int maxRutas) const {
+    std::vector<RutaDetallada> rutasAceptadas;
+    if (maxRutas <= 0) {
+        return rutasAceptadas;
+    }
+
+    // 1. Calcular la mejor ruta (óptima) con Dijkstra completo incluyendo la traza de exploración
+    RutaDetallada rutaOptima = calcularRutaDijkstra(origen, destino);
+    if (!rutaOptima.existeRuta) {
+        return rutasAceptadas;
+    }
+    rutasAceptadas.push_back(rutaOptima);
+
+    if (maxRutas == 1 || rutaOptima.secuenciaNodos.size() < 2) {
+        return rutasAceptadas;
+    }
+
+    // 2. Algoritmo de Yen para encontrar hasta (maxRutas - 1) rutas alternativas sin ciclos
+    int n = cantidadNodos();
+    std::vector<RutaDetallada> candidatas;
+
+    auto existeSecuencia = [](const std::vector<RutaDetallada>& lista, const std::vector<int>& sec) {
+        for (const auto& r : lista) {
+            if (r.secuenciaNodos == sec) return true;
+        }
+        return false;
+    };
+
+    for (int k = 1; k < maxRutas; ++k) {
+        const auto& rutaBase = rutasAceptadas[k - 1].secuenciaNodos;
+
+        for (size_t i = 0; i + 1 < rutaBase.size(); ++i) {
+            int nodoDesvio = rutaBase[i];
+            std::vector<int> raiz(rutaBase.begin(), rutaBase.begin() + static_cast<ptrdiff_t>(i + 1));
+
+            std::vector<bool> nodosBloqueados(n, false);
+            std::vector<std::pair<int, int>> aristasBloqueadas;
+
+            // Bloquear aristas que ya fueron usadas desde la misma raíz en rutas aceptadas previas
+            for (const auto& r : rutasAceptadas) {
+                if (r.secuenciaNodos.size() > i + 1 &&
+                    std::equal(raiz.begin(), raiz.end(), r.secuenciaNodos.begin())) {
+                    aristasBloqueadas.emplace_back(r.secuenciaNodos[i], r.secuenciaNodos[i + 1]);
+                }
+            }
+
+            // Bloquear los nodos anteriores de la raíz para evitar ciclos
+            for (size_t j = 0; j < i; ++j) {
+                nodosBloqueados[raiz[j]] = true;
+            }
+
+            RutaDetallada tramoDesvio = calcularRutaDijkstraConBloqueos(
+                nodoDesvio, destino, nodosBloqueados, aristasBloqueadas
+            );
+
+            if (tramoDesvio.existeRuta && tramoDesvio.secuenciaNodos.size() >= 2) {
+                std::vector<int> secuenciaCompleta = raiz;
+                secuenciaCompleta.insert(
+                    secuenciaCompleta.end(),
+                    tramoDesvio.secuenciaNodos.begin() + 1,
+                    tramoDesvio.secuenciaNodos.end()
+                );
+
+                if (!existeSecuencia(rutasAceptadas, secuenciaCompleta) &&
+                    !existeSecuencia(candidatas, secuenciaCompleta)) {
+                    RutaDetallada candidata = construirRutaDesdeNodos(secuenciaCompleta);
+                    if (candidata.existeRuta) {
+                        candidatas.push_back(std::move(candidata));
+                    }
+                }
+            }
+        }
+
+        if (candidatas.empty()) {
+            break;
+        }
+
+        // Elegir la ruta candidata más corta
+        auto mejorIt = std::min_element(
+            candidatas.begin(),
+            candidatas.end(),
+            [](const RutaDetallada& a, const RutaDetallada& b) {
+                return a.distanciaTotal < b.distanciaTotal;
+            }
+        );
+
+        rutasAceptadas.push_back(std::move(*mejorIt));
+        candidatas.erase(mejorIt);
+    }
+
+    return rutasAceptadas;
+}
+
 std::vector<std::tuple<int, int, float, std::string>> Grafo::obtenerAristasUnicas() const {
     std::vector<std::tuple<int, int, float, std::string>> aristasUnicas;
     int n = cantidadNodos();
