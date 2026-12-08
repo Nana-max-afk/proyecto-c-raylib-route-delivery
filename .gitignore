@@ -1,0 +1,18 @@
+# Compilación y artefactos binarios
+*.obj
+*.o
+*.exe
+*.dll
+*.pdb
+*.ilk
+build/
+out/
+
+# Librería precompilada local (opcional descargar o usar CMake FetchContent)
+raylib/
+
+# IDEs y editores
+.vs/
+.vscode/
+*.user
+*.suo
